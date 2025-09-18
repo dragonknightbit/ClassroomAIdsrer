@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced Timetable Platform</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body {
+            background-color: #f8f9fa;
+            font-family: 'Inter', sans-serif;
+        }
+        .navbar {
+            box-shadow: 0 2px 4px rgba(0,0,0,.1);
+        }
+        .main-content {
+            padding-top: 2rem;
+            padding-bottom: 4rem;
+        }
+        .welcome-card, .timetable-section {
+            padding: 2rem;
+            border-radius: 1rem;
+            background-color: white;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+            margin-bottom: 2rem;
+        }
+        .welcome-card h1, .timetable-section h2 {
+            font-weight: 700;
+        }
+        .user-avatar {
+            font-size: 3rem;
+            color: #0d6efd;
+        }
+        .form-label {
+            font-weight: 600;
+        }
+        #timetable-output {
+            margin-top: 2rem;
+        }
+        .table-responsive {
+            max-height: 500px;
+        }
+        .accordion-button:not(.collapsed) {
+            color: #fff;
+            background-color: #0d6efd;
+        }
+        .badge {
+            font-size: 0.9rem;
+        }
+        .special-class-row {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+        .special-class-row input {
+            flex: 1;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-light bg-white sticky-top">
+        <div class="container-fluid">
+            <a class="navbar-brand fw-bold" href="#">
+                <i class="fas fa-calendar-alt"></i>
+                Timetable Platform
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item"><a class="nav-link active" aria-current="page" href="#">Dashboard</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#timetable-generator">Generator</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#">Profile</a></li>
+                    <li class="nav-item"><a class="nav-link btn btn-outline-primary ms-lg-2" id="logoutButton" href="#">Logout</a></li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+    <main class="container main-content">
+        <div class="row justify-content-center">
+            <div class="col-md-10 text-center">
+                <div class="welcome-card">
+                    <i class="fas fa-user-circle user-avatar mb-3"></i>
+                    <h1 id="welcomeHeading">Welcome, Administrator!</h1>
+                    <p class="lead text-muted">You are logged in as <strong id="userEmailDisplay"></strong>.</p>
+                </div>
+            </div>
+        </div>
+        <div id="timetable-generator" class="timetable-section">
+            <h2 class="text-center mb-4">Generate Optimized Timetables</h2>
+            <form id="timetableForm">
+                <div class="row g-3">
+                    <div class="col-md-3"><label for="numClassrooms" class="form-label">Classrooms</label><input type="number" class="form-control" id="numClassrooms" value="3" required></div>
+                    <div class="col-md-3"><label for="numBatches" class="form-label">Batches</label><input type="number" class="form-control" id="numBatches" value="2" required></div>
+                    <div class="col-md-3"><label for="maxClassesPerDay" class="form-label">Periods/Day</label><input type="number" class="form-control" id="maxClassesPerDay" value="5" required></div>
+                    <div class="col-md-3"><label for="numOptions" class="form-label">Generate Options</label><input type="number" class="form-control" id="numOptions" value="3" required></div>
+                    <div class="col-md-12">
+                        <label for="subjectFaculty" class="form-label">Subjects & Faculty (e.g., Math:Prof. A, Physics:Prof. B)</label>
+                        <textarea class="form-control" id="subjectFaculty" rows="3" required>Math:Dr. Turing, Physics:Dr. Einstein, Chemistry:Dr. Curie, History:Dr. Herodotus, English:Dr. Shakespeare</textarea>
+                    </div>
+                     <div class="col-md-12">
+                        <label for="classesPerWeek" class="form-label">Classes per Subject per Week</label>
+                        <input type="number" class="form-control" id="classesPerWeek" value="4" required>
+                    </div>
+                    <div class="col-md-12">
+                        <label class="form-label">Special Fixed Classes (Optional)</label>
+                        <div id="special-classes-container">
+                        </div>
+                        <button type="button" class="btn btn-sm btn-outline-secondary mt-2" id="add-special-class">
+                            <i class="fas fa-plus"></i> Add Fixed Slot
+                        </button>
+                    </div>
+                </div>
+                <div class="d-grid mt-4">
+                     <button type="submit" class="btn btn-primary btn-lg">
+                        <i class="fas fa-cogs"></i> Generate Timetables
+                    </button>
+                </div>
+            </form>
+            <div id="timetable-output" class="mt-5">
+            </div>
+        </div>
+    </main>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const loggedInUserEmail = localStorage.getItem('loggedInUserEmail') || 'admin@example.com';
+            document.getElementById('welcomeHeading').textContent = `Welcome, ${loggedInUserEmail.split('@')[0]}!`;
+            document.getElementById('userEmailDisplay').textContent = loggedInUserEmail;
+            
+            document.getElementById('logoutButton').addEventListener('click', function(event) {
+                event.preventDefault();
+                localStorage.removeItem('loggedInUserEmail');
+                document.getElementById('welcomeHeading').textContent = 'Welcome, Guest!';
+                document.getElementById('userEmailDisplay').textContent = 'You have been logged out.';
+            });
+        });
+        document.getElementById('add-special-class').addEventListener('click', function() {
+            const container = document.getElementById('special-classes-container');
+            const row = document.createElement('div');
+            row.className = 'special-class-row';
+            row.innerHTML = `
+                <input type="text" class="form-control" placeholder="Subject">
+                <input type="number" class="form-control" placeholder="Batch No.">
+                <select class="form-control">
+                    <option value="Monday">Mon</option>
+                    <option value="Tuesday">Tue</option>
+                    <option value="Wednesday">Wed</option>
+                    <option value="Thursday">Thu</option>
+                    <option value="Friday">Fri</option>
+                </select>
+                <input type="number" class="form-control" placeholder="Period No.">
+                <button type="button" class="btn btn-sm btn-danger" onclick="this.parentElement.remove()"><i class="fas fa-trash"></i></button>
+            `;
+            container.appendChild(row);
+        });
+        document.getElementById('timetableForm').addEventListener('submit', function(event) {
+            event.preventDefault();
+            const numClassrooms = parseInt(document.getElementById('numClassrooms').value);
+            const numBatches = parseInt(document.getElementById('numBatches').value);
+            const maxClassesPerDay = parseInt(document.getElementById('maxClassesPerDay').value);
+            const classesPerWeek = parseInt(document.getElementById('classesPerWeek').value);
+            const numOptions = parseInt(document.getElementById('numOptions').value);
+
+            const subjectFacultyPairs = document.getElementById('subjectFaculty').value.split(',').map(s => s.trim());
+            const subjects = subjectFacultyPairs.map(p => p.split(':')[0].trim());
+            const facultyMap = Object.fromEntries(subjectFacultyPairs.map(p => p.split(':')));
+
+            const specialClasses = [];
+            document.querySelectorAll('#special-classes-container .special-class-row').forEach(row => {
+                const inputs = row.children;
+                specialClasses.push({
+                    subject: inputs[0].value,
+                    batch: `Batch ${inputs[1].value}`,
+                    day: inputs[2].value,
+                    period: parseInt(inputs[3].value) - 1 
+                });
+            });
+            const timetableOptions = [];
+            for (let i = 0; i < numOptions; i++) {
+                timetableOptions.push(generateTimetable(numClassrooms, numBatches, subjects, facultyMap, maxClassesPerDay, classesPerWeek, specialClasses));
+            }
+            
+            displayTimetableOptions(timetableOptions, numBatches, maxClassesPerDay);
+        });
+
+        function generateTimetable(classrooms, batches, subjects, facultyMap, periods, classesPerWeek, specialClasses) {
+            const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+            let timetable = {};
+            let facultyAvailability = {}; 
+            let classroomAvailability = {}; 
+            for (let b = 1; b <= batches; b++) {
+                timetable[`Batch ${b}`] = {};
+                days.forEach(day => timetable[`Batch ${b}`][day] = Array(periods).fill('---'));
+            }
+            days.forEach(day => {
+                for (let p = 0; p < periods; p++) {
+                    facultyAvailability[`${day}-${p}`] = Object.values(facultyMap);
+                    classroomAvailability[`${day}-${p}`] = Array.from({ length: classrooms }, (_, i) => i + 1);
+                }
+            });
+            specialClasses.forEach(sc => {
+                if (timetable[sc.batch] && timetable[sc.batch][sc.day][sc.period] === '---') {
+                    const faculty = facultyMap[sc.subject];
+                    const classroom = classroomAvailability[`${sc.day}-${sc.period}`].shift();
+                    if (classroom && facultyAvailability[`${sc.day}-${sc.period}`].includes(faculty)) {
+                        timetable[sc.batch][sc.day][sc.period] = `${sc.subject} (${faculty})<br>CR ${classroom}`;
+                        facultyAvailability[`${sc.day}-${sc.period}`] = facultyAvailability[`${sc.day}-${sc.period}`].filter(f => f !== faculty);
+                    }
+                }
+            });
+            let classQueue = [];
+            for (let b = 1; b <= batches; b++) {
+                subjects.forEach(subject => {
+                    for (let i = 0; i < classesPerWeek; i++) {
+                        classQueue.push({ batch: `Batch ${b}`, subject });
+                    }
+                });
+            }
+            classQueue.sort(() => Math.random() - 0.5);
+
+            let unplacedClasses = [];
+            classQueue.forEach(c => {
+                let placed = false;
+                for (const day of days) {
+                    for (let p = 0; p < periods; p++) {
+                        const faculty = facultyMap[c.subject];
+                        if (
+                            timetable[c.batch][day][p] === '---' &&
+                            classroomAvailability[`${day}-${p}`].length > 0 &&
+                            facultyAvailability[`${day}-${p}`].includes(faculty)
+                        ) {
+                             const classroom = classroomAvailability[`${day}-${p}`].shift();
+                             timetable[c.batch][day][p] = `${c.subject} (${faculty})<br>CR ${classroom}`;
+                             facultyAvailability[`${day}-${p}`] = facultyAvailability[`${day}-${p}`].filter(f => f !== faculty);
+                             placed = true;
+                             break;
+                        }
+                    }
+                    if (placed) break;
+                }
+                if (!placed) unplacedClasses.push(c);
+            });
+
+            return { timetable, unplacedClasses };
+        }
+
+        function displayTimetableOptions(options, numBatches, maxClassesPerDay) {
+            const outputDiv = document.getElementById('timetable-output');
+            let html = '<h3 class="mb-3">Generated Timetable Options</h3><div class="accordion" id="timetableAccordion">';
+
+            options.forEach((option, index) => {
+                const id = `option${index}`;
+                const hasConflicts = option.unplacedClasses.length > 0;
+                
+                html += `
+                <div class="accordion-item">
+                    <h2 class="accordion-header" id="heading${id}">
+                        <button class="accordion-button ${index > 0 ? 'collapsed' : ''}" type="button" data-bs-toggle="collapse" data-bs-target="#collapse${id}" aria-expanded="${index === 0}" aria-controls="collapse${id}">
+                            Option ${index + 1} 
+                            ${hasConflicts ? `<span class="badge bg-danger ms-2">${option.unplacedClasses.length} Conflicts</span>` : '<span class="badge bg-success ms-2">Fully Optimized</span>'}
+                        </button>
+                    </h2>
+                    <div id="collapse${id}" class="accordion-collapse collapse ${index === 0 ? 'show' : ''}" aria-labelledby="heading${id}" data-bs-parent="#timetableAccordion">
+                        <div class="accordion-body">
+                            ${hasConflicts ? getConflictHTML(option.unplacedClasses) : ''}
+                            ${getTimetableHTML(option.timetable, numBatches, maxClassesPerDay)}
+                            <div class="mt-3 text-center workflow-buttons">
+                                <button class="btn btn-secondary"><i class="fas fa-save"></i> Save as Draft</button>
+                                <button class="btn btn-info"><i class="fas fa-paper-plane"></i> Submit for Approval</button>
+                                <button class="btn btn-success"><i class="fas fa-check"></i> Approve</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>`;
+            });
+            html += '</div>';
+            outputDiv.innerHTML = html;
+        }
+
+        function getTimetableHTML(timetable, numBatches, maxClassesPerDay) {
+            let html = '';
+            const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+            for (let b = 1; b <= numBatches; b++) {
+                const batchName = `Batch ${b}`;
+                html += `<h4 class="mt-4">${batchName}</h4>`;
+                html += `<div class="table-responsive"><table class="table table-bordered table-striped text-center">`;
+                html += `<thead class="table-dark"><tr><th>Day</th>`;
+                for (let p = 1; p <= maxClassesPerDay; p++) { html += `<th>Period ${p}</th>`; }
+                html += `</tr></thead><tbody>`;
+                days.forEach(day => {
+                    html += `<tr><td class="fw-bold">${day}</td>`;
+                    for (let p = 0; p < maxClassesPerDay; p++) {
+                        html += `<td>${timetable[batchName][day][p] || '---'}</td>`;
+                    }
+                    html += `</tr>`;
+                });
+                html += `</tbody></table></div>`;
+            }
+            return html;
+        }
+
+        function getConflictHTML(unplacedClasses) {
+            let conflictSummary = {};
+            unplacedClasses.forEach(c => {
+                const key = `${c.batch} - ${c.subject}`;
+                conflictSummary[key] = (conflictSummary[key] || 0) + 1;
+            });
+            let listItems = Object.entries(conflictSummary).map(([key, count]) => `<li>Could not place <strong>${count}</strong> class(es) for <strong>${key}</strong>.</li>`).join('');
+
+            return `<div class="alert alert-warning">
+                <h5><i class="fas fa-exclamation-triangle"></i> Rearrangement Suggestions</h5>
+                <p>The following classes could not be scheduled due to faculty or classroom conflicts. Please consider the following actions:</p>
+                <ul>${listItems}</ul>
+                <p class="mb-0"><strong>Possible Solutions:</strong> Increase the number of classrooms, add more periods per day, or adjust faculty assignments.</p>
+            </div>`;
+        }
+    </script>
+</body>
+</html>
+
